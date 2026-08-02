@@ -1,0 +1,17 @@
+image: nixos/unstable
+packages:
+  - nixos.cachix
+sources:
+  - https://git.sr.ht/~ninjapanzer/tutabridge-nix
+secrets:
+  - CACHIX-TOKEN-SECRET-UUID
+environment:
+  CACHIX_CACHE: ninjapanzer
+tasks:
+  - build: |
+      cd tutabridge-nix
+      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge -L
+  - push: |
+      cd tutabridge-nix
+      cachix authtoken "$(cat ~/.cachix-token)"
+      cachix push "$CACHIX_CACHE" ./result
