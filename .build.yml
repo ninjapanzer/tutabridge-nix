@@ -6,7 +6,7 @@ sources:
 secrets:
   - 0cbf9d09-5fed-482c-a636-c84eeeff602a
 environment:
-  CACHIX_CACHE: ninjapanzer
+  CACHIX_CACHE: ninjapanzer-cache
 tasks:
   - build: |
       cd tutabridge-nix
