@@ -26,8 +26,8 @@
         tutabridge-plaintext = pkgs.callPackage ./package.nix {
           owner = "ninjapanzer";
           version = "0.1.0-rc.7-plaintext-mime";
-          rev = "956edd091be5ae132b8bcba8961df8063aa6868b";
-          hash = "sha256-yltLDWd7eKOJlUnkbyzmoXLgjmqoE2bpO34EzM6CoX4=";
+          rev = "baf8eee9b0c86c38605fb6e017f9edaeb20037a4";
+          hash = "sha256-CJKWpn1P31FB0VhSPFbfuRZiB/Orghkwd5ze0c35LIc=";
         };
         default = tutabridge;
       });
