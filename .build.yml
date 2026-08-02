@@ -10,10 +10,11 @@ environment:
 tasks:
   - build: |
       cd tutabridge-nix
-      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge -L
+      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge -o result-tutabridge -L
+      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge-plaintext -o result-tutabridge-plaintext -L
   - push: |
       cd tutabridge-nix
       set +x
       export CACHIX_AUTH_TOKEN="$(cat ~/.cachix-token)"
       set -x
-      cachix push "$CACHIX_CACHE" ./result
+      cachix push "$CACHIX_CACHE" ./result-tutabridge ./result-tutabridge-plaintext

@@ -5,22 +5,26 @@
   pkg-config,
   perl,
   dbus,
+  # Source overrides — defaults build upstream; pass the ninjapanzer fork's
+  # coordinates to build a pending-PR variant (see flake.nix).
+  owner ? "spartanz51",
+  version ? "0.1.0-rc.7",
+  rev ? "aff97b9f0b78308c0cf84efad703c2c6264a91ab",
+  hash ? "sha256-hgGcIVL8XOVDnMhklvE8q66Y+aw71biXZUN8qgJQBz0=",
+  # Same Cargo.lock as upstream unless the fork touches dependencies.
+  cargoHash ? "sha256-uzVMD/4JU13cjOA97ETM/V2D+g5JzcqRa5teJVJzqA8=",
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage {
   pname = "tutabridge";
-  version = "0.1.0-rc.7";
+  inherit version cargoHash;
 
   src = fetchFromGitHub {
-    owner = "spartanz51";
+    inherit owner rev hash;
     repo = "tutabridge";
-    rev = "aff97b9f0b78308c0cf84efad703c2c6264a91ab";
     # tuta-repo submodule carries the vendored tuta-sdk path dependency
     fetchSubmodules = true;
-    hash = "sha256-hgGcIVL8XOVDnMhklvE8q66Y+aw71biXZUN8qgJQBz0=";
   };
-
-  cargoHash = "sha256-uzVMD/4JU13cjOA97ETM/V2D+g5JzcqRa5teJVJzqA8=";
 
   nativeBuildInputs = [
     pkg-config
