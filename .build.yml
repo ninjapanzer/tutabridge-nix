@@ -13,5 +13,7 @@ tasks:
       nix --extra-experimental-features 'nix-command flakes' build .#tutabridge -L
   - push: |
       cd tutabridge-nix
-      cachix authtoken "$(cat ~/.cachix-token)"
+      set +x
+      export CACHIX_AUTH_TOKEN="$(cat ~/.cachix-token)"
+      set -x
       cachix push "$CACHIX_CACHE" ./result
