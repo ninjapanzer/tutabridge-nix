@@ -4,7 +4,7 @@ packages:
 sources:
   - https://git.sr.ht/~ninjapanzer/tutabridge-nix
 secrets:
-  - CACHIX-TOKEN-SECRET-UUID
+  - 0cbf9d09-5fed-482c-a636-c84eeeff602a
 environment:
   CACHIX_CACHE: ninjapanzer
 tasks:
