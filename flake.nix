@@ -19,15 +19,28 @@
     {
       packages = forAllSystems (pkgs: rec {
         tutabridge = pkgs.callPackage ./package.nix { };
-        # ninjapanzer fork with the plaintext-MIME change (pending upstream
-        # PR): per-send SendDraftData.plaintext + multipart/alternative
-        # (text/plain + text/html) IMAP rendering. Drop once merged upstream
-        # and the default rev is bumped.
+        # ninjapanzer fork, one commit ahead of upstream main: the send path
+        # takes the submission's own `From:` (when the account has that
+        # address as an enabled alias) and its `Reply-To`, instead of
+        # hardcoding the bridge account and an empty reply-to. Without it a
+        # `git send-email` series reaches a list archive attributed to the
+        # bridge address rather than the sender's own.
+        #
+        # The attribute keeps the `-plaintext` name so the installed profile
+        # entry does not have to be removed and re-added; the plaintext-MIME
+        # change it was originally created for is merged upstream now and is
+        # in this rev by inheritance, not as a delta.
+        #
+        # Drop the whole attribute once the sender change lands upstream and
+        # the default rev is bumped past it.
         tutabridge-plaintext = pkgs.callPackage ./package.nix {
           owner = "ninjapanzer";
-          version = "0.1.0-rc.7-plaintext-mime";
-          rev = "baf8eee9b0c86c38605fb6e017f9edaeb20037a4";
-          hash = "sha256-CJKWpn1P31FB0VhSPFbfuRZiB/Orghkwd5ze0c35LIc=";
+          version = "0.1.0-rc.9-sender-fidelity";
+          rev = "c3121733c813214e8a15d8dda26d5694032145f9";
+          hash = "sha256-XACHFmwnDz7oGXHbEU3rf2zC911ZxnC0KlxMLgYlB10=";
+          # cargoHash is deliberately not overridden: Cargo.lock is
+          # byte-identical to upstream rc.7's at this rev (checked against
+          # both the previous pin and the package default).
         };
         default = tutabridge;
       });
