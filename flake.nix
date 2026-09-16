@@ -35,7 +35,7 @@
         # the default rev is bumped past it.
         tutabridge-plaintext = pkgs.callPackage ./package.nix {
           owner = "ninjapanzer";
-          version = "0.1.0-rc.9-sender-fidelity";
+          version = "0.1.0-rc.11";
           rev = "c3121733c813214e8a15d8dda26d5694032145f9";
           hash = "sha256-XACHFmwnDz7oGXHbEU3rf2zC911ZxnC0KlxMLgYlB10=";
           # cargoHash is deliberately not overridden: Cargo.lock is
