@@ -9,8 +9,8 @@
   # coordinates to build a pending-PR variant (see flake.nix).
   owner ? "spartanz51",
   version ? "v0.1.0-rc.11",
-  rev ? "aff97b9f0b78308c0cf84efad703c2c6264a91ab",
-  hash ? "sha256-zVxLZiSnmaaPLwnhj7pwmqe3axBg/C6nG5JZsJMh2g4%3D",
+  rev ? "a830bfc286f64321ff947916de3d4ad93dddf4ec",
+  hash ? "sha256-69GdYERW0cCopHRgfS0FpTwbImrSDEXOVkdRGQ+HgXE=",
   # Same Cargo.lock as upstream unless the fork touches dependencies.
   cargoHash ? "sha256-uzVMD/4JU13cjOA97ETM/V2D+g5JzcqRa5teJVJzqA8=",
 }:
