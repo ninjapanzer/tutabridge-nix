@@ -18,11 +18,13 @@
     in
     {
       packages = forAllSystems (pkgs: rec {
-        # Upstream's release, built from the official Tuta SDK plus
-        # upstream's own patch series (see package.nix). Every fork delta
-        # this flake used to carry -- plaintext MIME delivery, the sender /
-        # Reply-To passthrough, the SDK client-version bump and the real
-        # 359 SDK -- is merged upstream, so there are no variants.
+        # Upstream's rc.3, built from the official Tuta SDK plus upstream's
+        # own patch series (see package.nix), with one fork delta: an SDK
+        # patch that encrypts default values, without which every send
+        # fails with 500 (spartanz51/tutabridge#145). The delta goes away
+        # when upstream releases the fix. Earlier deltas (plaintext MIME,
+        # Reply-To passthrough, the SDK client-version bump, the 359 SDK)
+        # are merged upstream.
         tutabridge = pkgs.callPackage ./package.nix { };
 
         # Names earlier versions of this flake used for fork builds. They

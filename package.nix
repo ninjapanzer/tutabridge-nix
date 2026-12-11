@@ -9,12 +9,13 @@
   util-linux,
   coreutils,
   dbus,
-  # Source overrides — defaults build upstream trunk. Pass a fork's
-  # coordinates to build a pending-PR variant; nothing does right now.
-  owner ? "spartanz51",
-  version ? "0.2.0-rc.3",
-  rev ? "96738c080b1a78637b265676c26cd92f65f91207",
-  hash ? "sha256-YV133sR/nqHKRD6x8t5JlWSlDQUBFxPEMio+DIuxR8A=",
+  # Source overrides. The default is the fork's `encrypt-defaults` branch:
+  # upstream develop (rc.3) plus the SDK patch that makes sending work again
+  # (spartanz51/tutabridge#145). Go back to spartanz51 once it is merged.
+  owner ? "ninjapanzer",
+  version ? "0.2.0-rc.3-encrypt-defaults",
+  rev ? "f455943cba8b131a380dd37ef9c86cc9ea232330",
+  hash ? "sha256-YjTGl7DuQgELxKstBARvBoUDITqs1AH/hS4FodEljyo=",
   # Same Cargo.lock as upstream unless the fork touches dependencies.
   cargoHash ? "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU=",
 }:
