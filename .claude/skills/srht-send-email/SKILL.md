@@ -72,12 +72,12 @@ Send each new version as its own thread, never as a reply:
 
 sourcehut makes a patchset only from a mail that starts a thread. A `[PATCH
 v2]` sent with `--in-reply-to` the v1 message is filed as a reply inside v1's
-patchset: the archive keeps it, but the patch view never shows it as a
-version. A version sent as its own thread is linked to the earlier patchset
-as its next revision. Measured 2026-12-11: v2 sent as a reply never showed as
-a version of patchset 72904. The same patch, sent as `[PATCH v3]` with no
-`--in-reply-to`, became patchset 72905, and the patch view lists the series
-as v1 followed by v3.
+patchset: the archive keeps it, but it never shows as a version. A version
+sent as its own thread becomes a new patchset that names itself a revision of
+the earlier one, and sourcehut marks the earlier one superseded. Measured
+2026-12-11: v2 sent as a reply stayed inside patchset 72904 as a message. The
+same patch, sent as `[PATCH v3]` with no `--in-reply-to`, became patchset
+72905, shown as a revision of 72904, and 72904 was marked superseded.
 
 ## Replying on the list
 
