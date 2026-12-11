@@ -63,6 +63,40 @@ not the Tuta account password. git gets it from its credential helper.
    A send counts as delivered only when the archive shows it. A 250 from the
    bridge means Tuta accepted the mail, not that the list did.
 
+## Sending a new revision
+
+Send each new version as its own thread, never as a reply:
+
+    git format-patch -1 -v2 -o <dir>
+    git send-email --confirm=never --to='~<owner>/<list>@lists.sr.ht' <dir>/v2-0001-*.patch
+
+sourcehut makes a patchset only from a mail that starts a thread. A `[PATCH
+v2]` sent with `--in-reply-to` the v1 message is filed as a reply inside v1's
+patchset: the archive keeps it, and the patch view shows only v1. Measured
+2026-12-11: v2 sent as a reply stayed inside patchset 72904. The same patch
+then sent as `[PATCH v3]` with no `--in-reply-to` became patchset 72905.
+
+## Replying on the list
+
+A reply has to be plain text, and it has to go out through the bridge.
+
+- The Tuta web client always adds an HTML part, and sr.ht lists reject any
+  mail with HTML. The list's mailer bounces it with "Please remove your
+  text/html attachments and send again", and it never reaches the archive.
+  Measured 2026-12-11.
+- Mail sent through the bridge as `text/plain` only goes out as plain text.
+  The bridge stores the body so that Tuta's HTML-to-text conversion gives
+  back the original bytes, and it sets Tuta's `plaintext` send flag. So
+  write replies in a plain-text client (aerc, neomutt, himalaya, or `git
+  send-email` for a patch) that sends through 127.0.0.1:1025.
+- Tuta replaces every Message-ID with its own, `<P8_...@scarrone.co>`, so
+  the ID git prints is not the one the list holds. Take the real one from the
+  archive's mbox: `curl -s
+  https://lists.sr.ht/~<owner>/<list>/patches/<id>/mbox | grep -i
+  '^Message-ID'`. A reply sent through the bridge to git's own ID still
+  threaded: the bridge rewrote `In-Reply-To` to the Tuta ID, because it
+  had sent the original.
+
 ## When a send fails
 
 The bridge logs to the user journal:
