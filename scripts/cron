@@ -25,8 +25,8 @@ mode=${1:?usage: cron update|backfill}
 cache=ninjapanzer-cache
 origin=git@git.sr.ht:~ninjapanzer/tutabridge-nix
 channels="tutabridge tutabridge-rc tutabridge-nightly"
-# The desktop app is Linux only (flake.nix).
-desktop="tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly"
+# The desktop app, and the CLI and app together, are Linux only (flake.nix).
+desktop="tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly tutabridge-all tutabridge-all-rc tutabridge-all-nightly"
 export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}extra-experimental-features = nix-command flakes"
 
 cd "$(dirname "$0")/.."

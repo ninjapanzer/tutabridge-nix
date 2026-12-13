@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 {
-  description = "TutaBridge — local IMAP/SMTP bridge for Tuta mail (headless CLI)";
+  description = "TutaBridge, a local IMAP/SMTP bridge for Tuta mail: the headless CLI and the desktop app, as stable, release-candidate and nightly builds";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -29,36 +29,61 @@
       packages = forAllSystems (
         pkgs:
         let
-          build = pin: pkgs.callPackage ./package.nix { inherit (pin) version rev hash cargoHash; };
+          inherit (nixpkgs) lib;
+          linux = pkgs.stdenv.hostPlatform.isLinux;
+
+          cli = pin: pkgs.callPackage ./package.nix { inherit (pin) version rev hash cargoHash; };
           desktop =
             pin:
             pkgs.callPackage ./desktop.nix {
-              tutabridge = build pin;
+              tutabridge = cli pin;
               inherit (pin) npmDepsHash;
             };
-          stable = if pins.stable == null then pins.rc else pins.stable;
-        in
-        rec {
-          tutabridge-rc = build pins.rc;
-          tutabridge-nightly = build pins.nightly;
+          # Both in one profile entry: tutabridge and tutabridge-gui on PATH,
+          # the desktop entry and icons under share.
+          all =
+            pin:
+            pkgs.symlinkJoin {
+              name = "tutabridge-all-${pin.version}";
+              paths = [
+                (cli pin)
+                (desktop pin)
+              ];
+              meta = (desktop pin).meta // {
+                description = "Local IMAP/SMTP bridge for Tuta encrypted email (CLI and desktop app)";
+              };
+            };
 
-          # Until upstream tags a release without -rc, the default is the
-          # rc build.
-          tutabridge = build stable;
+          # Until upstream tags a release without -rc, stable builds the rc pin.
+          channels = {
+            "" = if pins.stable == null then pins.rc else pins.stable;
+            "-rc" = pins.rc;
+            "-nightly" = pins.nightly;
+          };
+
+          # For each channel suffix: tutabridge-cli<s>, and on Linux
+          # tutabridge-desktop<s> and tutabridge-all<s>.
+          targets = lib.concatMapAttrs (
+            s: pin:
+            {
+              "tutabridge-cli${s}" = cli pin;
+              "tutabridge${s}" = cli pin;
+            }
+            // lib.optionalAttrs linux {
+              "tutabridge-desktop${s}" = desktop pin;
+              "tutabridge-all${s}" = all pin;
+            }
+          ) channels;
+        in
+        targets
+        // {
+          default = targets.tutabridge-cli;
 
           # Names earlier versions of this flake used for fork builds. They
           # stay as aliases so a profile that installed one upgrades in place
           # instead of failing on a missing attribute.
-          tutabridge-plaintext = tutabridge;
-          tutabridge-honest = tutabridge;
-
-          default = tutabridge;
-        }
-        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          # The desktop app, Linux only: upstream ships macOS as a .dmg.
-          tutabridge-desktop = desktop stable;
-          tutabridge-desktop-rc = desktop pins.rc;
-          tutabridge-desktop-nightly = desktop pins.nightly;
+          tutabridge-plaintext = targets.tutabridge-cli;
+          tutabridge-honest = targets.tutabridge-cli;
         }
       );
 

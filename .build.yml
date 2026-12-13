@@ -19,7 +19,8 @@ tasks:
   - build: |
       cd tutabridge-nix
       for channel in tutabridge tutabridge-rc tutabridge-nightly \
-          tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly; do
+          tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly \
+          tutabridge-all tutabridge-all-rc tutabridge-all-nightly; do
         nix --extra-experimental-features 'nix-command flakes' \
           build ".#$channel" -o "result-$channel" -L
       done
