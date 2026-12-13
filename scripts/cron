@@ -81,6 +81,11 @@ case $mode in
       summary=$(jq -r '[to_entries[] | select(.value != null) | "\(.key) \(.value.version)"] | join(", ")' pins.json)
       git -c user.name='tutabridge-nix cron' -c user.email='paul@scarrone.co' \
         commit -q -m "Pin $summary" pins.json
+      # main may have moved while this ran (a build takes most of an hour);
+      # only this job commits pins.json, so its commit rebases cleanly. A
+      # pin built against packaging that has since changed is caught by
+      # .build.yml's cache check, which fails and mails the list.
+      git pull -q --rebase "$origin" main
       git push "$origin" HEAD:refs/heads/main
     fi
     darwin
