@@ -21,7 +21,7 @@ tasks:
       for channel in tutabridge tutabridge-rc tutabridge-nightly \
           tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly \
           tutabridge-all tutabridge-all-rc tutabridge-all-nightly; do
-        nix --extra-experimental-features 'nix-command flakes' \
+        nix --extra-experimental-features 'nix-command flakes' --accept-flake-config \
           build ".#$channel" -o "result-$channel" -L
       done
   - push: |
