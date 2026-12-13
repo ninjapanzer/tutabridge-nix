@@ -79,8 +79,10 @@ case $mode in
       git diff pins.json
       ensure x86_64-linux "$channels $desktop"
       summary=$(jq -r '[to_entries[] | select(.value != null) | "\(.key) \(.value.version)"] | join(", ")' pins.json)
-      git -c user.name='tutabridge-nix cron' -c user.email='paul@scarrone.co' \
-        commit -q -m "Pin $summary" pins.json
+      # Set in the clone, not per command: the rebase below commits too.
+      git config user.name 'tutabridge-nix cron'
+      git config user.email 'paul@scarrone.co'
+      git commit -q -m "Pin $summary" pins.json
       # main may have moved while this ran (a build takes most of an hour);
       # only this job commits pins.json, so its commit rebases cleanly. A
       # pin built against packaging that has since changed is caught by
