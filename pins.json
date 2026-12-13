@@ -11,8 +11,8 @@
   "nightly": {
     "ref": "develop",
     "version": "0.2.0-rc.5-unstable-2026-12-13",
-    "rev": "2e2663fc9f870abb338c3c715b2d19e6c5a299c0",
-    "hash": "sha256-A7T+UXm+GXVqgnBE3ucDzyDban/P2MeFDR+ri2BeYss=",
+    "rev": "3a25dbd8fc62b06d45c85d96d96b547fda2dc663",
+    "hash": "sha256-9C4a+HshNJvyj8Ro3z9a4sr8KQa1UJskAikj96wtqXg=",
     "cargoHash": "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU=",
     "npmDepsHash": "sha256-YzwSBSb4X5J8U/j13A1BAogBVIhqPUZzZ2+6D/BNxMs="
   }
