@@ -106,6 +106,11 @@ rustPlatform.buildRustPackage {
   # without it the daemon never starts and the test times out at 3 s.
   nativeCheckInputs = [ util-linux ];
 
+  # The service tests bind and probe servers on localhost, which the macOS
+  # build sandbox refuses ("Operation not permitted") unless the derivation
+  # asks for local networking. The Linux sandbox already allows loopback.
+  __darwinAllowLocalNetworking = true;
+
   # Upstream's release job sets this so `tutabridge --version` prints the
   # release; without it the binary reports the crate version plus "-dev"
   # (crates/bridge/src/lib.rs, VERSION).

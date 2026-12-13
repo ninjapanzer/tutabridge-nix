@@ -82,14 +82,15 @@ enough. Upstream's `packaging/systemd/tutabridge.service` is one, with its
 |---|---|---|
 | x86_64 Linux | built, tested and cached | built and cached |
 | aarch64 Linux | not yet built | not yet built |
-| aarch64 macOS | not yet built | not packaged; upstream ships a `.dmg` |
+| aarch64 macOS | built and tested; cached on nights the build Mac is awake | not packaged; upstream ships a `.dmg` |
 
 The CLI build runs upstream's test suite. The desktop app's build does not
 repeat it, since the app runs the same bridge code.
 
 ## Binary cache
 
-Builds for x86_64 Linux are pushed to the `ninjapanzer-cache` Cachix cache,
+Builds for x86_64 Linux, and the macOS CLI, are pushed to the `ninjapanzer-cache`
+Cachix cache,
 and the flake names that cache in its `nixConfig`. Nix only takes that
 setting from a user it trusts, either one in `trusted-users` or one who
 accepts the flake's configuration when asked. Any other user compiles from
