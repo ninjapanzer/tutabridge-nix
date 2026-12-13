@@ -70,11 +70,35 @@ you want:
 }
 ```
 
-The flake does not run the bridge as a service. A systemd user unit that runs
-`tutabridge run --non-interactive`, once `tutabridge init` has signed in, is
-enough. Upstream's `packaging/systemd/tutabridge.service` is one, with its
-`ExecStart` pointing at `/usr/bin/tutabridge`; point it at the profile's
-`tutabridge` instead.
+## Running as a service
+
+The flake has a home-manager module that runs the CLI as a systemd user
+service. By default the bridge starts on demand: systemd listens on the
+client ports, 1143 and 1025, and the first connection starts the bridge on
+its own ports, 11143 and 11025, behind a proxy for each. A proxy exits after
+10 idle minutes, and the bridge stops once both have.
+
+```nix
+{ inputs, ... }:
+{
+  imports = [ inputs.tutabridge-nix.homeManagerModules.default ];
+
+  services.tutabridge.enable = true;
+}
+```
+
+The bridge reads its ports from `~/.config/tutabridge/config.toml`, which
+also holds the bridge password, so the module leaves that file alone. Set
+`imap_port = 11143` and `smtp_port = 11025` there, and sign in once with
+`tutabridge init` before the first connection.
+
+| Option | Default | |
+|---|---|---|
+| `package` | `tutabridge-cli` | e.g. `packages.${system}.tutabridge-cli-rc` |
+| `onDemand` | `true` | `false` starts the bridge with the session, on the client ports, and leaves `config.toml` at its defaults |
+| `ports.imap`, `ports.smtp` | 1143, 1025 | the ports mail clients use |
+| `bridgePorts.imap`, `bridgePorts.smtp` | 11143, 11025 | the bridge's own ports, with `onDemand` |
+| `idleTimeout` | `10min` | how long a proxy waits before it exits |
 
 ## Platforms
 

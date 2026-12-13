@@ -87,6 +87,13 @@
         }
       );
 
+      # TutaBridge as a systemd user service: `services.tutabridge.enable = true;`
+      # (hm-module.nix has the options).
+      homeManagerModules = rec {
+        tutabridge = import ./hm-module.nix self;
+        default = tutabridge;
+      };
+
       # What scripts/cron needs, from the locked nixpkgs: `nix develop -c scripts/cron update`.
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
