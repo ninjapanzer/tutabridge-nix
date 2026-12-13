@@ -49,4 +49,4 @@ triggers:
   # push failed; either way GitHub stays behind sr.ht until it is fixed.
   - action: email
     condition: failure
-    to: Paul Scarrone <paul@scarrone.co>
+    to: ~ninjapanzer/tutabridge-build@lists.sr.ht
