@@ -5,13 +5,15 @@
     "version": "0.2.0-rc.5",
     "rev": "a947df6f5261095122fc0d608bb28eefd762ad31",
     "hash": "sha256-mkkB43wvOokyN3Y+kqSYLqi34mQKqznSjbCTlwa5pps=",
-    "cargoHash": "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU="
+    "cargoHash": "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU=",
+    "npmDepsHash": "sha256-YzwSBSb4X5J8U/j13A1BAogBVIhqPUZzZ2+6D/BNxMs="
   },
   "nightly": {
     "ref": "develop",
     "version": "0.2.0-rc.5-unstable-2026-12-13",
     "rev": "2e2663fc9f870abb338c3c715b2d19e6c5a299c0",
     "hash": "sha256-A7T+UXm+GXVqgnBE3ucDzyDban/P2MeFDR+ri2BeYss=",
-    "cargoHash": "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU="
+    "cargoHash": "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU=",
+    "npmDepsHash": "sha256-YzwSBSb4X5J8U/j13A1BAogBVIhqPUZzZ2+6D/BNxMs="
   }
 }

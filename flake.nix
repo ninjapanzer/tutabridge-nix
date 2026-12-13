@@ -30,6 +30,13 @@
         pkgs:
         let
           build = pin: pkgs.callPackage ./package.nix { inherit (pin) version rev hash cargoHash; };
+          desktop =
+            pin:
+            pkgs.callPackage ./desktop.nix {
+              tutabridge = build pin;
+              inherit (pin) npmDepsHash;
+            };
+          stable = if pins.stable == null then pins.rc else pins.stable;
         in
         rec {
           tutabridge-rc = build pins.rc;
@@ -37,7 +44,7 @@
 
           # Until upstream tags a release without -rc, the default is the
           # rc build.
-          tutabridge = if pins.stable == null then tutabridge-rc else build pins.stable;
+          tutabridge = build stable;
 
           # Names earlier versions of this flake used for fork builds. They
           # stay as aliases so a profile that installed one upgrades in place
@@ -46,6 +53,12 @@
           tutabridge-honest = tutabridge;
 
           default = tutabridge;
+        }
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # The desktop app, Linux only: upstream ships macOS as a .dmg.
+          tutabridge-desktop = desktop stable;
+          tutabridge-desktop-rc = desktop pins.rc;
+          tutabridge-desktop-nightly = desktop pins.nightly;
         }
       );
 

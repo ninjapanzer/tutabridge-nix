@@ -18,7 +18,8 @@ environment:
 tasks:
   - build: |
       cd tutabridge-nix
-      for channel in tutabridge tutabridge-rc tutabridge-nightly; do
+      for channel in tutabridge tutabridge-rc tutabridge-nightly \
+          tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly; do
         nix --extra-experimental-features 'nix-command flakes' \
           build ".#$channel" -o "result-$channel" -L
       done
@@ -27,7 +28,7 @@ tasks:
       set +x
       export CACHIX_AUTH_TOKEN="$(cat ~/.cachix-token)"
       set -x
-      cachix push "$CACHIX_CACHE" ./result-tutabridge ./result-tutabridge-rc ./result-tutabridge-nightly
+      cachix push "$CACHIX_CACHE" ./result-tutabridge*
   - mirror: |
       cd tutabridge-nix
       if [ "${GIT_REF:-}" != refs/heads/main ]; then

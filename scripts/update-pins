@@ -7,9 +7,10 @@
 #            never lags stable
 #   nightly  the head of develop, versioned <newest tag>-unstable-<date>
 #
-# A channel whose commit is already pinned keeps its hashes. A new commit
-# gets both hashes by building with a fake one and reading nix's "got:"
-# line, once for the source and once for the vendored Cargo dependencies.
+# A channel whose commit is already pinned keeps its hashes. Any hash a
+# pin lacks is computed by building with a fake one and reading nix's
+# "got:" line: the source, the vendored Cargo dependencies, and the
+# desktop app's npm dependencies.
 # Exits 0 either way; `git diff --quiet pins.json` says whether it changed.
 set -euo pipefail
 
@@ -53,28 +54,29 @@ wanted_hash() {
 }
 
 pin() { # channel attr ref rev version (ref empty: the channel is null)
-  local channel=$1 attr=$2 ref=$3 rev=$4 version=$5 old hash cargo
+  local channel=$1 attr=$2 ref=$3 rev=$4 version=$5 old field
   if [ -z "$ref" ]; then
     set_channel "$channel" null
     return
   fi
-  # Any channel already pinned to this commit has its hashes.
-  old=$(jq -c --arg r "$rev" '[.stable, .rc, .nightly] | map(select(. != null and .rev == $r)) | first // empty' pins.json)
-  if [ -n "$old" ]; then
-    set_channel "$channel" "$(jq -c --arg ref "$ref" --arg v "$version" '.ref = $ref | .version = $v' <<<"$old")"
-    return
-  fi
+  # Any channel already pinned to this commit has its hashes; a hash it
+  # lacks (one this script learnt to compute after it was pinned) is
+  # computed below like a new one.
+  old=$(jq -c --arg r "$rev" '[.stable, .rc, .nightly] | map(select(. != null and .rev == $r)) | first // {}' pins.json)
+  set_channel "$channel" "$(jq -c --arg ref "$ref" --arg v "$version" --arg r "$rev" --arg f "$fake" '
+    { ref: $ref, version: $v, rev: $r,
+      hash: (.hash // $f), cargoHash: (.cargoHash // $f), npmDepsHash: (.npmDepsHash // $f) }' <<<"$old")"
 
-  echo "$channel: pinning $ref at $rev" >&2
-  entry() {
-    jq -nc --arg ref "$ref" --arg v "$version" --arg r "$rev" --arg h "$1" --arg ch "$2" \
-      '{ ref: $ref, version: $v, rev: $r, hash: $h, cargoHash: $ch }'
-  }
-  set_channel "$channel" "$(entry "$fake" "$fake")"
-  hash=$(wanted_hash ".#$attr.src")
-  set_channel "$channel" "$(entry "$hash" "$fake")"
-  cargo=$(wanted_hash ".#$attr.cargoDeps")
-  set_channel "$channel" "$(entry "$hash" "$cargo")"
+  # Each hash, in the order the build needs them: the source first, since
+  # the other two are computed from it. attr's desktop twin carries npmDeps.
+  for field in hash:src cargoHash:cargoDeps npmDepsHash:npmDeps; do
+    local key=${field%%:*} part=${field#*:} target=$attr got
+    [ "$(jq -r --arg c "$channel" --arg k "$key" '.[$c][$k]' pins.json)" = "$fake" ] || continue
+    [ "$part" = npmDeps ] && target=${attr/tutabridge/tutabridge-desktop}
+    echo "$channel: computing $key for $ref at $rev" >&2
+    got=$(wanted_hash ".#$target.$part")
+    set_channel "$channel" "$(jq -c --arg c "$channel" --arg k "$key" --arg h "$got" '.[$c] | .[$k] = $h' pins.json)"
+  done
 }
 
 stable_tag=$(grep -v -- '-rc\.' <<<"$tags" | newest || true)
