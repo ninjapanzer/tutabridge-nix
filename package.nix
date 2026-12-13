@@ -1,5 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 {
   lib,
+  stdenv,
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
@@ -9,15 +11,13 @@
   util-linux,
   coreutils,
   dbus,
-  # Source overrides. The default is the fork's `encrypt-defaults` branch:
-  # upstream develop (rc.3) plus the SDK patch that makes sending work again
-  # (spartanz51/tutabridge#145). Go back to spartanz51 once it is merged.
-  owner ? "ninjapanzer",
-  version ? "0.2.0-rc.3-encrypt-defaults",
-  rev ? "f455943cba8b131a380dd37ef9c86cc9ea232330",
-  hash ? "sha256-YjTGl7DuQgELxKstBARvBoUDITqs1AH/hS4FodEljyo=",
-  # Same Cargo.lock as upstream unless the fork touches dependencies.
-  cargoHash ? "sha256-5q0PmUVD5UWKdbjv0fB2UfUaziTNnPfEZ23RB1dwVKU=",
+  # The pin, from pins.json through flake.nix. owner can point the build at
+  # a fork carrying a fix upstream has not released yet.
+  owner ? "spartanz51",
+  version,
+  rev,
+  hash,
+  cargoHash,
 }:
 
 rustPlatform.buildRustPackage {
@@ -97,10 +97,9 @@ rustPlatform.buildRustPackage {
     fi
   '';
 
-  buildInputs = [
-    # libdbus-sys, via the keyring crate's Secret Service backend
-    dbus
-  ];
+  # libdbus-sys, via the keyring crate's Secret Service backend. On macOS
+  # the keyring crate uses the Keychain (its apple-native feature) instead.
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ dbus ];
 
   # service::lifecycle_tests' reap fixture starts its daemon with
   # `setsid`, which the build sandbox does not have without util-linux;
@@ -122,6 +121,6 @@ rustPlatform.buildRustPackage {
     homepage = "https://github.com/spartanz51/tutabridge";
     license = lib.licenses.gpl3Plus;
     mainProgram = "tutabridge";
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ [ "aarch64-darwin" ];
   };
 }

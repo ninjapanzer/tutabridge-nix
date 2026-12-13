@@ -1,20 +1,40 @@
+# Runs on every push to git.sr.ht: build each channel, push the builds to
+# Cachix, and, only once all of that has passed on main, mirror main to
+# GitHub. A failed build leaves the mirror where it was.
 image: nixos/unstable
 packages:
   - nixos.cachix
 sources:
   - https://git.sr.ht/~ninjapanzer/tutabridge-nix
 secrets:
+  # cachix: ~/.cachix-token
   - 0cbf9d09-5fed-482c-a636-c84eeeff602a
+  # SSH key: GitHub deploy key with write access to ninjapanzer/tutabridge-nix.
+  # The manifest's only SSH key, so ssh offers it by default.
+  - b3a5b4d3-afcb-4d0c-b77c-b686d4ce966a
 environment:
   CACHIX_CACHE: ninjapanzer-cache
+  MIRROR: git@github.com:ninjapanzer/tutabridge-nix.git
 tasks:
   - build: |
       cd tutabridge-nix
-      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge -o result-tutabridge -L
-      nix --extra-experimental-features 'nix-command flakes' build .#tutabridge-plaintext -o result-tutabridge-plaintext -L
+      for channel in tutabridge tutabridge-rc tutabridge-nightly; do
+        nix --extra-experimental-features 'nix-command flakes' \
+          build ".#$channel" -o "result-$channel" -L
+      done
   - push: |
       cd tutabridge-nix
       set +x
       export CACHIX_AUTH_TOKEN="$(cat ~/.cachix-token)"
       set -x
-      cachix push "$CACHIX_CACHE" ./result-tutabridge ./result-tutabridge-plaintext
+      cachix push "$CACHIX_CACHE" ./result-tutabridge ./result-tutabridge-rc ./result-tutabridge-nightly
+  - mirror: |
+      cd tutabridge-nix
+      if [ "${GIT_REF:-}" != refs/heads/main ]; then
+        echo "not main (${GIT_REF:-no ref}); the mirror carries main only"
+        complete-build
+      fi
+      # GitHub's published key (api.github.com/meta), not whatever answers.
+      echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >>~/.ssh/known_hosts
+      ls -l ~/.ssh
+      git push "$MIRROR" HEAD:refs/heads/main

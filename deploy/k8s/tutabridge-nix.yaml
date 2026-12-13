@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The repin cron on lenovo-server (k0s). Two CronJobs run scripts/cron from
+# a fresh clone of main in a nixos/nix pod: `update` nightly, `backfill`
+# every two hours so that a darwin build the sleeping Mac missed lands
+# once it is awake.
+#
+# Builds go to deskbox (whose gate refuses while Paul is logged in at it)
+# and fall back to this node, one job at a time; aarch64-darwin goes to the
+# Mac. Not applied from this file alone: the two Secrets are made by hand,
+# from keys that never enter the repository:
+#
+#   kubectl -n tutabridge-nix create secret generic ssh-keys \
+#     --from-file=deskbox=$HOME/.ssh/tutabridge-cron-deskbox \
+#     --from-file=macbuilder=$HOME/.ssh/tutabridge-cron-macbuilder \
+#     --from-file=srht=$HOME/.ssh/tutabridge-cron-srht
+#   kubectl -n tutabridge-nix create secret generic cachix --from-file=token=TOKEN_FILE
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tutabridge-nix
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ssh, namespace: tutabridge-nix}
+data:
+  config: |
+    Host deskbox
+      HostName 192.168.1.44
+      User samuraipanzer
+      IdentityFile /etc/tutabridge/keys/deskbox
+      HostKeyAlias deskbox
+    Host macbuilder
+      HostName 192.168.1.21
+      User pscarrone
+      IdentityFile /etc/tutabridge/keys/macbuilder
+      HostKeyAlias macbuilder
+    Host git.sr.ht
+      IdentityFile /etc/tutabridge/keys/srht
+    Host *
+      IdentitiesOnly yes
+      ConnectTimeout 10
+      StrictHostKeyChecking yes
+      UserKnownHostsFile /etc/tutabridge/ssh/known_hosts
+  known_hosts: |
+    deskbox ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIISoEOowjS4ud1vxAyXeZMEjIi2jdBdO4pxoZwy8dDWG
+    macbuilder ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILShkgCc/0GCINZGo3GgmNYQrUwLh70P7gYMPwO4arV0
+    git.sr.ht ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZvRd4EtM7R+IHVMWmDkVU3VLQTSwQDSAvW0t2Tkj60
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: update, namespace: tutabridge-nix}
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cron
+              image: docker.io/nixos/nix:2.36.0
+              args: [update]
+              command:
+                - bash
+                - -euc
+                - |
+                  install -d -m 700 /root/.ssh
+                  install -m 600 /etc/tutabridge/ssh/config /root/.ssh/config
+                  export CACHIX_AUTH_TOKEN=$(cat /etc/tutabridge/cachix/token)
+                  git clone -q https://git.sr.ht/~ninjapanzer/tutabridge-nix /work
+                  cd /work
+                  exec nix --extra-experimental-features 'nix-command flakes' develop -c scripts/cron "$0"
+              env:
+                - name: NIX_CONFIG
+                  value: |
+                    builders = ssh-ng://deskbox x86_64-linux - 24 8 big-parallel,benchmark - - ; ssh-ng://macbuilder aarch64-darwin - 8 1 big-parallel - -
+                    builders-use-substitutes = true
+                    max-jobs = 1
+                    connect-timeout = 10
+                    extra-substituters = https://ninjapanzer-cache.cachix.org
+                    extra-trusted-public-keys = ninjapanzer-cache.cachix.org-1:sPCdflcdjPe+rwBsCzY+JqlxIewhH9ktgAeYlbypj2w=
+              volumeMounts:
+                - {name: ssh, mountPath: /etc/tutabridge/ssh, readOnly: true}
+                - {name: keys, mountPath: /etc/tutabridge/keys, readOnly: true}
+                - {name: cachix, mountPath: /etc/tutabridge/cachix, readOnly: true}
+              # Requests for the usual run, where deskbox builds; the limit
+              # leaves room for a Rust build on this node when it does not.
+              resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {memory: 8Gi}}
+          volumes:
+            - {name: ssh, configMap: {name: ssh}}
+            - {name: keys, secret: {secretName: ssh-keys, defaultMode: 0400}}
+            - {name: cachix, secret: {secretName: cachix, defaultMode: 0400}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: backfill, namespace: tutabridge-nix}
+spec:
+  schedule: "30 */2 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cron
+              image: docker.io/nixos/nix:2.36.0
+              args: [backfill]
+              command:
+                - bash
+                - -euc
+                - |
+                  install -d -m 700 /root/.ssh
+                  install -m 600 /etc/tutabridge/ssh/config /root/.ssh/config
+                  export CACHIX_AUTH_TOKEN=$(cat /etc/tutabridge/cachix/token)
+                  git clone -q https://git.sr.ht/~ninjapanzer/tutabridge-nix /work
+                  cd /work
+                  exec nix --extra-experimental-features 'nix-command flakes' develop -c scripts/cron "$0"
+              env:
+                - name: NIX_CONFIG
+                  value: |
+                    builders = ssh-ng://deskbox x86_64-linux - 24 8 big-parallel,benchmark - - ; ssh-ng://macbuilder aarch64-darwin - 8 1 big-parallel - -
+                    builders-use-substitutes = true
+                    max-jobs = 1
+                    connect-timeout = 10
+                    extra-substituters = https://ninjapanzer-cache.cachix.org
+                    extra-trusted-public-keys = ninjapanzer-cache.cachix.org-1:sPCdflcdjPe+rwBsCzY+JqlxIewhH9ktgAeYlbypj2w=
+              volumeMounts:
+                - {name: ssh, mountPath: /etc/tutabridge/ssh, readOnly: true}
+                - {name: keys, mountPath: /etc/tutabridge/keys, readOnly: true}
+                - {name: cachix, mountPath: /etc/tutabridge/cachix, readOnly: true}
+              # Requests for the usual run, where deskbox builds; the limit
+              # leaves room for a Rust build on this node when it does not.
+              resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {memory: 8Gi}}
+          volumes:
+            - {name: ssh, configMap: {name: ssh}}
+            - {name: keys, secret: {secretName: ssh-keys, defaultMode: 0400}}
+            - {name: cachix, secret: {secretName: cachix, defaultMode: 0400}}

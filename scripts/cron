@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The CronJob's entrypoint (deploy/k8s/tutabridge-nix.yaml), run in a
+# nixos/nix pod on lenovo-server from a fresh clone of this repository.
+#
+#   cron update    repin (scripts/update-pins); when a pin moved, put every
+#                  channel's x86_64-linux build in the cache, commit
+#                  pins.json and push it to git.sr.ht, whose .build.yml
+#                  checks it again and mirrors main to GitHub. Then darwin,
+#                  as backfill does.
+#   cron backfill  pin nothing; build and push whatever build of the
+#                  current pins the cache does not have yet.
+#
+# Builds go to deskbox, or to this node when deskbox refuses (someone is
+# logged in at it) or sleeps; aarch64-darwin goes to the Mac. The Mac is
+# Paul's working machine and often asleep: a darwin build that cannot
+# reach it prints "darwin: NOT pushed" and fails nothing, and the next
+# backfill tries again. A Linux build that fails stops the run, and in
+# update mode nothing is committed.
+#
+# Environment: CACHIX_AUTH_TOKEN (cachix push), and the ssh config,
+# known_hosts and keys deploy/k8s mounts under /root/.ssh.
+set -euo pipefail
+
+mode=${1:?usage: cron update|backfill}
+cache=ninjapanzer-cache
+origin=git@git.sr.ht:~ninjapanzer/tutabridge-nix
+channels="tutabridge tutabridge-rc tutabridge-nightly"
+export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}extra-experimental-features = nix-command flakes"
+
+cd "$(dirname "$0")/.."
+
+# Whether the cache holds PATH: its narinfo answers 200.
+cached() {
+  local hash
+  hash=$(basename "$1" | cut -d- -f1)
+  curl -sfI -o /dev/null "https://$cache.cachix.org/$hash.narinfo"
+}
+
+# Build and push every channel of SYSTEM the cache lacks. One output can
+# serve several channels (tutabridge is tutabridge-rc while no stable tag
+# exists), so each path is handled once.
+ensure() {
+  local system=$1 attr path seen=" "
+  for attr in $channels; do
+    path=$(nix eval --raw ".#packages.$system.$attr.outPath")
+    case $seen in *" $path "*) continue ;; esac
+    seen="$seen$path "
+    if cached "$path"; then
+      echo "$system $attr: cached ($path)"
+      continue
+    fi
+    echo "$system $attr: building $path"
+    nix build --no-link -L ".#packages.$system.$attr" || return 1
+    cachix push "$cache" "$path" || return 1
+    cached "$path" || { echo "$system $attr: pushed, but no narinfo for $path" >&2; return 1; }
+  done
+}
+
+darwin() {
+  if ensure aarch64-darwin; then
+    echo "darwin: cached"
+  else
+    echo "darwin: NOT pushed (the Mac is asleep or the build failed); the next backfill tries again"
+  fi
+}
+
+case $mode in
+  update)
+    ./scripts/update-pins
+    if git diff --quiet pins.json; then
+      echo "pins already current"
+    else
+      git diff pins.json
+      ensure x86_64-linux
+      summary=$(jq -r '[to_entries[] | select(.value != null) | "\(.key) \(.value.version)"] | join(", ")' pins.json)
+      git -c user.name='tutabridge-nix cron' -c user.email='paul@scarrone.co' \
+        commit -q -m "Pin $summary" pins.json
+      git push "$origin" HEAD:refs/heads/main
+    fi
+    darwin
+    ;;
+  backfill)
+    ensure x86_64-linux
+    darwin
+    ;;
+  *)
+    echo "usage: cron update|backfill" >&2
+    exit 2
+    ;;
+esac

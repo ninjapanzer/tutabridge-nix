@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Repin pins.json to upstream's newest tags and its develop branch.
+#
+#   stable   the newest tag without -rc (null until upstream makes one)
+#   rc       the newest tag of all, release candidates included, so it
+#            never lags stable
+#   nightly  the head of develop, versioned <newest tag>-unstable-<date>
+#
+# A channel whose commit is already pinned keeps its hashes. A new commit
+# gets both hashes by building with a fake one and reading nix's "got:"
+# line, once for the source and once for the vendored Cargo dependencies.
+# Exits 0 either way; `git diff --quiet pins.json` says whether it changed.
+set -euo pipefail
+
+upstream=https://github.com/spartanz51/tutabridge
+branch=develop
+fake=sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}extra-experimental-features = nix-command flakes"
+
+cd "$(dirname "$0")/.."
+
+tags=$(git ls-remote --tags --refs "$upstream" \
+  | awk '{ sub("refs/tags/", "", $2); print $2 }' \
+  | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$')
+
+# sort -V puts v0.2.0 before v0.2.0-rc.5; with ~ in place of - it sorts
+# the release after its candidates, as semver does.
+newest() { sed 's/-rc\./~rc./' | sort -V | tail -n 1 | sed 's/~rc\./-rc./'; }
+
+# The commit a tag names; an annotated tag lists it as tag^{}.
+tag_rev() {
+  git ls-remote "$upstream" "refs/tags/$1" "refs/tags/$1^{}" | sort -k2 | tail -n 1 | cut -f1
+}
+
+set_channel() { # channel json
+  jq --arg c "$1" --argjson p "$2" '.[$c] = $p' pins.json >pins.json.new
+  mv pins.json.new pins.json
+}
+
+# Build ATTR, which must fail on a fake hash, and print the hash nix wanted.
+wanted_hash() {
+  local log
+  if log=$(nix build --no-link "$1" 2>&1); then
+    echo "$1 built with a fake hash; refusing to guess" >&2
+    return 1
+  fi
+  sed -n 's/^ *got: *//p' <<<"$log" | tail -n 1 | grep . || {
+    echo "$log" >&2
+    echo "no 'got:' hash in the failure of $1" >&2
+    return 1
+  }
+}
+
+pin() { # channel attr ref rev version (ref empty: the channel is null)
+  local channel=$1 attr=$2 ref=$3 rev=$4 version=$5 old hash cargo
+  if [ -z "$ref" ]; then
+    set_channel "$channel" null
+    return
+  fi
+  # Any channel already pinned to this commit has its hashes.
+  old=$(jq -c --arg r "$rev" '[.stable, .rc, .nightly] | map(select(. != null and .rev == $r)) | first // empty' pins.json)
+  if [ -n "$old" ]; then
+    set_channel "$channel" "$(jq -c --arg ref "$ref" --arg v "$version" '.ref = $ref | .version = $v' <<<"$old")"
+    return
+  fi
+
+  echo "$channel: pinning $ref at $rev" >&2
+  entry() {
+    jq -nc --arg ref "$ref" --arg v "$version" --arg r "$rev" --arg h "$1" --arg ch "$2" \
+      '{ ref: $ref, version: $v, rev: $r, hash: $h, cargoHash: $ch }'
+  }
+  set_channel "$channel" "$(entry "$fake" "$fake")"
+  hash=$(wanted_hash ".#$attr.src")
+  set_channel "$channel" "$(entry "$hash" "$fake")"
+  cargo=$(wanted_hash ".#$attr.cargoDeps")
+  set_channel "$channel" "$(entry "$hash" "$cargo")"
+}
+
+stable_tag=$(grep -v -- '-rc\.' <<<"$tags" | newest || true)
+rc_tag=$(newest <<<"$tags")
+
+# develop's head and its commit date, from a one-commit fetch.
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+git -C "$scratch" init -q
+git -C "$scratch" fetch -q --depth 1 "$upstream" "refs/heads/$branch"
+nightly_rev=$(git -C "$scratch" rev-parse FETCH_HEAD)
+nightly_date=$(git -C "$scratch" log -1 --format=%cs FETCH_HEAD)
+
+# tutabridge builds the stable pin whenever there is one, which there is
+# while it is being pinned (fake hashes included).
+if [ -n "$stable_tag" ]; then
+  pin stable tutabridge "$stable_tag" "$(tag_rev "$stable_tag")" "${stable_tag#v}"
+else
+  pin stable tutabridge "" "" ""
+fi
+pin rc tutabridge-rc "$rc_tag" "$(tag_rev "$rc_tag")" "${rc_tag#v}"
+pin nightly tutabridge-nightly "$branch" "$nightly_rev" "${rc_tag#v}-unstable-$nightly_date"
+
+jq . pins.json
