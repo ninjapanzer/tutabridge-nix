@@ -78,6 +78,8 @@ spec:
                   cd /work
                   exec nix --extra-experimental-features 'nix-command flakes' develop -c scripts/cron "$0"
               env:
+                # The Mac is authorized for this job; darwin builds run when it is awake.
+                - {name: TUTABRIDGE_DARWIN, value: "1"}
                 - name: NIX_CONFIG
                   value: |
                     builders = ssh-ng://deskbox x86_64-linux - 24 8 big-parallel,benchmark - - ; ssh-ng://macbuilder aarch64-darwin - 8 1 big-parallel - -
