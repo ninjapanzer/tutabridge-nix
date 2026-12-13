@@ -136,8 +136,10 @@ dependencies and the frontend's npm dependencies. `scripts/update-pins`
 computes any that a pin lacks by building with a placeholder hash and
 reading the hash Nix reports. `scripts/cron` runs it nightly from a CronJob
 (`deploy/k8s`), builds what moved, pushes it to the cache, and only then
-commits the new pins. Every push to this repository then builds all
-channels again on builds.sr.ht and mirrors `main` to GitHub once they pass.
+commits the new pins. Every push to this repository is then checked on
+builds.sr.ht: `main` is mirrored to GitHub only when every x86_64 Linux
+target of that commit is already in the cache. A change pushed by hand is
+built and cached first with `nix develop -c scripts/cron backfill`.
 
 ## License
 

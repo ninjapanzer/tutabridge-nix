@@ -1,35 +1,40 @@
-# Runs on every push to git.sr.ht: build each channel, push the builds to
-# Cachix, and, only once all of that has passed on main, mirror main to
-# GitHub. A failed build leaves the mirror where it was.
+# Runs on every push to git.sr.ht: check that every x86_64-linux target of
+# this commit is in the binary cache, then mirror main to GitHub. Nothing is
+# built here; this VM is too small for the Rust and webkit builds and runs
+# out of disk. Whatever pushes builds first: the nightly job (scripts/cron
+# update) on deskbox, or `nix develop -c scripts/cron backfill` before a
+# push by hand. A target missing from the cache fails the check, and the
+# mirror stays where it was.
 image: nixos/unstable
 packages:
-  - nixos.cachix
+  - nixos.curl
 sources:
   - https://git.sr.ht/~ninjapanzer/tutabridge-nix
 secrets:
-  # cachix: ~/.cachix-token
-  - 0cbf9d09-5fed-482c-a636-c84eeeff602a
   # SSH key: GitHub deploy key with write access to ninjapanzer/tutabridge-nix.
   # The manifest's only SSH key, so ssh offers it by default.
   - b3a5b4d3-afcb-4d0c-b77c-b686d4ce966a
 environment:
-  CACHIX_CACHE: ninjapanzer-cache
+  CACHE: https://ninjapanzer-cache.cachix.org
   MIRROR: git@github.com:ninjapanzer/tutabridge-nix.git
 tasks:
-  - build: |
+  - cached: |
       cd tutabridge-nix
-      for channel in tutabridge tutabridge-rc tutabridge-nightly \
+      missing=0
+      for target in tutabridge tutabridge-rc tutabridge-nightly \
           tutabridge-desktop tutabridge-desktop-rc tutabridge-desktop-nightly \
           tutabridge-all tutabridge-all-rc tutabridge-all-nightly; do
-        nix --extra-experimental-features 'nix-command flakes' --accept-flake-config \
-          build ".#$channel" -o "result-$channel" -L
+        path=$(nix --extra-experimental-features 'nix-command flakes' \
+          eval --raw ".#packages.x86_64-linux.$target.outPath")
+        hash=$(basename "$path" | cut -d- -f1)
+        if curl -sfI -o /dev/null "$CACHE/$hash.narinfo"; then
+          echo "cached   $target $path"
+        else
+          echo "MISSING  $target $path"
+          missing=1
+        fi
       done
-  - push: |
-      cd tutabridge-nix
-      set +x
-      export CACHIX_AUTH_TOKEN="$(cat ~/.cachix-token)"
-      set -x
-      cachix push "$CACHIX_CACHE" ./result-tutabridge*
+      [ "$missing" = 0 ] || { echo "build and cache these first: nix develop -c scripts/cron backfill"; exit 1; }
   - mirror: |
       cd tutabridge-nix
       if [ "${GIT_REF:-}" != refs/heads/main ]; then
@@ -38,5 +43,4 @@ tasks:
       fi
       # GitHub's published key (api.github.com/meta), not whatever answers.
       echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >>~/.ssh/known_hosts
-      ls -l ~/.ssh
       git push "$MIRROR" HEAD:refs/heads/main
