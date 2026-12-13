@@ -44,3 +44,9 @@ tasks:
       # GitHub's published key (api.github.com/meta), not whatever answers.
       echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >>~/.ssh/known_hosts
       git push "$MIRROR" HEAD:refs/heads/main
+triggers:
+  # A failed check means a target is missing from the cache, or the mirror
+  # push failed; either way GitHub stays behind sr.ht until it is fixed.
+  - action: email
+    condition: failure
+    to: Paul Scarrone <paul@scarrone.co>
