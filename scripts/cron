@@ -12,10 +12,9 @@
 #                  current pins the cache does not have yet.
 #
 # Builds go to deskbox, or to this node when deskbox refuses (someone is
-# logged in at it) or sleeps; aarch64-darwin goes to the Mac. The Mac is
-# Paul's working machine and often asleep: a darwin build that cannot
-# reach it prints "darwin: NOT pushed" and fails nothing, and the next
-# backfill tries again. A Linux build that fails stops the run, and in
+# logged in at it) or sleeps. aarch64-darwin, only with TUTABRIDGE_DARWIN=1,
+# goes to the Mac, Paul's working machine and often asleep: a darwin build
+# that cannot reach it prints "darwin: NOT pushed" and fails nothing. A Linux build that fails stops the run, and in
 # update mode nothing is committed.
 #
 # Environment: CACHIX_AUTH_TOKEN (cachix push), and the ssh config,
@@ -58,10 +57,14 @@ ensure() {
 }
 
 darwin() {
+  if [ "${TUTABRIDGE_DARWIN:-0}" != 1 ]; then
+    echo "darwin: skipped (TUTABRIDGE_DARWIN is not 1)"
+    return
+  fi
   if ensure aarch64-darwin; then
     echo "darwin: cached"
   else
-    echo "darwin: NOT pushed (the Mac is asleep or the build failed); the next backfill tries again"
+    echo "darwin: NOT pushed (the Mac is asleep or the build failed); 'cron backfill' with TUTABRIDGE_DARWIN=1 tries again"
   fi
 }
 

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The repin cron on lenovo-server (k0s). Two CronJobs run scripts/cron from
-# a fresh clone of main in a nixos/nix pod: `update` nightly, `backfill`
-# every two hours so that a darwin build the sleeping Mac missed lands
-# once it is awake.
+# The repin cron on lenovo-server (k0s). One CronJob runs `scripts/cron update`
+# nightly from a fresh clone of main in a nixos/nix pod. `scripts/cron backfill`
+# (cache what the current pins name, nothing older) is for a run by hand:
+#   kubectl -n tutabridge-nix create job --from=cronjob/update NAME
+# then edit its args, or run the script locally.
 #
 # Builds go to deskbox (whose gate refuses while Paul is logged in at it)
 # and fall back to this node, one job at a time; aarch64-darwin goes to the
@@ -66,57 +67,6 @@ spec:
             - name: cron
               image: docker.io/nixos/nix:2.36.0
               args: [update]
-              command:
-                - bash
-                - -euc
-                - |
-                  install -d -m 700 /root/.ssh
-                  install -m 600 /etc/tutabridge/ssh/config /root/.ssh/config
-                  export CACHIX_AUTH_TOKEN=$(cat /etc/tutabridge/cachix/token)
-                  git clone -q https://git.sr.ht/~ninjapanzer/tutabridge-nix /work
-                  cd /work
-                  exec nix --extra-experimental-features 'nix-command flakes' develop -c scripts/cron "$0"
-              env:
-                - name: NIX_CONFIG
-                  value: |
-                    builders = ssh-ng://deskbox x86_64-linux - 24 8 big-parallel,benchmark - - ; ssh-ng://macbuilder aarch64-darwin - 8 1 big-parallel - -
-                    builders-use-substitutes = true
-                    max-jobs = 1
-                    connect-timeout = 10
-                    extra-substituters = https://ninjapanzer-cache.cachix.org
-                    extra-trusted-public-keys = ninjapanzer-cache.cachix.org-1:sPCdflcdjPe+rwBsCzY+JqlxIewhH9ktgAeYlbypj2w=
-              volumeMounts:
-                - {name: ssh, mountPath: /etc/tutabridge/ssh, readOnly: true}
-                - {name: keys, mountPath: /etc/tutabridge/keys, readOnly: true}
-                - {name: cachix, mountPath: /etc/tutabridge/cachix, readOnly: true}
-              # Requests for the usual run, where deskbox builds; the limit
-              # leaves room for a Rust build on this node when it does not.
-              resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {memory: 8Gi}}
-          volumes:
-            - {name: ssh, configMap: {name: ssh}}
-            - {name: keys, secret: {secretName: ssh-keys, defaultMode: 0400}}
-            - {name: cachix, secret: {secretName: cachix, defaultMode: 0400}}
----
-apiVersion: batch/v1
-kind: CronJob
-metadata: {name: backfill, namespace: tutabridge-nix}
-spec:
-  schedule: "30 */2 * * *"
-  timeZone: America/New_York
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 3
-  jobTemplate:
-    spec:
-      backoffLimit: 0
-      activeDeadlineSeconds: 10800
-      template:
-        spec:
-          restartPolicy: Never
-          containers:
-            - name: cron
-              image: docker.io/nixos/nix:2.36.0
-              args: [backfill]
               command:
                 - bash
                 - -euc
